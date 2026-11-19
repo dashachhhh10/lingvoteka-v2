@@ -345,6 +345,8 @@ model WordPracticeItem {
   vocabItemId String
   vocabItem   VocabItem           @relation(fields: [vocabItemId], references: [id], onDelete: Cascade)
   position    Int
+  kind        String              @default("legacy")
+  choices     Json?
   cardRating  Int?
   answer      String?
   correct     Boolean?

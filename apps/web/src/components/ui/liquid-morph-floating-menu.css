@@ -7,36 +7,10 @@
 .floating-navigation[data-open='true'] {
   width: min(304px, calc(100vw - 32px));
 }
-.floating-navigation-header,
-.floating-navigation-header[data-open='true'] {
+.floating-navigation-docked {
   bottom: auto;
-  width: 44px;
 }
-.floating-navigation-header .floating-navigation-surface {
-  overflow: visible;
-  border-radius: 14px;
-}
-.floating-navigation-header .floating-navigation-fill {
-  border-radius: inherit;
-}
-.floating-navigation-header .floating-navigation-panel {
-  position: absolute;
-  top: calc(100% + 12px);
-  right: 0;
-  width: min(304px, calc(100vw - 32px));
-  overflow: hidden;
-  border-radius: 20px;
-  background: var(--action);
-  color: var(--action-ink);
-}
-.floating-navigation-header .floating-navigation-trigger {
-  height: 44px;
-  justify-content: center;
-  padding-inline: 0;
-}
-.floating-navigation-header .floating-navigation-trigger > span:first-child {
-  display: none;
-}
+
 .floating-navigation-surface {
   border-radius: 28px;
   background: var(--accent-lemon-soft);

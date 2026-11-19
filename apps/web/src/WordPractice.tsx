@@ -12,6 +12,7 @@ type Word = {
   term: string;
   translation: string;
   semanticTopic: string | null;
+  partOfSpeech: string | null;
   materials: { material: { id: string; title: string; createdAt: string } }[];
 };
 const json = (body?: unknown): RequestInit => ({
@@ -60,6 +61,9 @@ export function WordPracticeChooser() {
       }
     return [...map.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [wordsQuery.data]);
+  const partsOfSpeech = [
+    ...new Set(words.map((word) => word.partOfSpeech).filter((part): part is string => !!part)),
+  ].sort((a, b) => a.localeCompare(b, 'ru'));
   const materialId = params.get('materialId');
   const selectedMaterial = materials.find((material) => material.id === materialId);
   const selectedWords =
@@ -70,7 +74,9 @@ export function WordPracticeChooser() {
             scope === 'all' ||
             (scope.startsWith('material:')
               ? word.materials.some((link) => link.material.id === scope.slice(9))
-              : word.semanticTopic === scope.slice(6)),
+              : scope.startsWith('part:')
+                ? word.partOfSpeech === scope.slice(5)
+                : word.semanticTopic === scope.slice(6)),
         );
   const limit =
     mode === 'material' || count === 'all'
@@ -91,6 +97,7 @@ export function WordPracticeChooser() {
     setError('');
     const payload = {
       mode: writingOnly ? 'writing' : mode,
+      mixed: mode === 'material' && !writingOnly,
       limit: mode === 'material' ? 'all' : count === 'all' ? 'all' : 5,
       ...(mode === 'material' && materialId
         ? { materialId }
@@ -98,7 +105,9 @@ export function WordPracticeChooser() {
           ? { materialId: scope.slice(9) }
           : scope.startsWith('topic:')
             ? { topic: scope.slice(6) }
-            : {}),
+            : scope.startsWith('part:')
+              ? { partOfSpeech: scope.slice(5) }
+              : {}),
     };
     const signature = JSON.stringify(payload);
     if (request.current?.signature !== signature)
@@ -161,7 +170,7 @@ export function WordPracticeChooser() {
                 {
                   value: 'material',
                   title: 'Закрепить материал',
-                  detail: 'Карточки, письменные задания и повтор ошибок.',
+                  detail: 'Карточки, написание и выбор перевода — вперемешку.',
                 },
               ] as const
             ).map((item) => (
@@ -214,7 +223,7 @@ export function WordPracticeChooser() {
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
                 <div className="min-w-0">
                   <label className="mb-2 block text-sm" htmlFor={`${fieldId}-set`}>
-                    Тема или материал
+                    Набор слов
                   </label>
                   <SelectField
                     id={`${fieldId}-set`}
@@ -223,6 +232,13 @@ export function WordPracticeChooser() {
                     onChange={(e) => setScope(e.target.value)}
                   >
                     <option value="all">Весь словарь</option>
+                    <optgroup label="По части речи">
+                      {partsOfSpeech.map((part) => (
+                        <option key={part} value={`part:${part}`}>
+                          {part}
+                        </option>
+                      ))}
+                    </optgroup>
                     <optgroup label="По теме">
                       {topics.map((topic) => (
                         <option key={topic} value={`topic:${topic}`}>
@@ -272,8 +288,15 @@ export function WordPracticeChooser() {
                 Другой материал
               </button>
               <p className="mb-4 text-sm text-muted">
-                Карточки → задания → результат. Повтор ошибок — по желанию.
+                Форматы чередуются. Каждое слово — одно задание, сложные слова можно повторить в
+                конце.
               </p>
+              {new Set(selectedWords.map((word) => word.translation.trim().toLocaleLowerCase('ru')))
+                .size < 2 && (
+                <p className="mb-4 text-xs text-muted">
+                  Для выбора перевода нужны два разных значения. Пока доступны карточки и написание.
+                </p>
+              )}
               <WordPreview words={selectedWords} />
               <div className="mt-5 flex flex-wrap items-center gap-4">
                 <Button disabled={pending || !limit} onClick={() => void start()}>
@@ -391,8 +414,13 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
     setError('');
   }, [sessionId]);
   useEffect(() => {
-    if (feedback) next.current?.focus({ preventScroll: true });
-    else heading.current?.focus({ preventScroll: true });
+    if (feedback) next.current?.focus();
+    else {
+      heading.current?.focus({ preventScroll: true });
+      heading.current
+        ?.closest<HTMLElement>('[data-practice-scroll]')
+        ?.scrollTo({ top: 0, behavior: 'instant' });
+    }
   }, [session?.current?.id, session?.phase, feedback]);
   async function command(path: string, body?: unknown): Promise<void> {
     if (lock.current) return;
@@ -412,15 +440,16 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
       setPending(false);
     }
   }
-  async function check(skip = false) {
-    if (lock.current || !session?.current || feedback || (!skip && !answer.trim())) return;
+  async function check(skip = false, optionId?: string) {
+    if (lock.current || !session?.current || feedback || (!skip && !optionId && !answer.trim()))
+      return;
     lock.current = true;
     setPending(true);
     setError('');
     try {
       const checked = await api<{ session: WordPracticeSession; feedback: WordFeedback }>(
         `${endpoint(sessionId)}/answers/${session.current.id}`,
-        json(skip ? { skip: true } : { answer }),
+        json(skip ? { skip: true } : optionId ? { optionId } : { answer }),
       );
       setFeedback(checked.feedback);
       queryClient.setQueryData(['word-practice', sessionId], checked.session);
@@ -476,10 +505,19 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
         </div>
       </div>
     );
-  const isWriting = session.phase === 'writing' || !!feedback;
+  const kind =
+    feedback?.kind ?? session.current?.kind ?? (session.phase === 'cards' ? 'card' : 'writing');
+  const answering =
+    !!feedback || session.phase === 'writing' || (session.phase === 'mixed' && kind !== 'card');
+  const isChoice = answering && kind === 'choice';
+  const isWriting = answering && !isChoice;
   const completed = session.phase === 'complete' && !feedback;
   const difficult = session.results.filter((item) => item.difficult);
-  const progress = isWriting ? session.writingDone - (feedback ? 1 : 0) : session.cardsDone;
+  const progress = session.mixed
+    ? session.done - (feedback ? 1 : 0)
+    : isWriting
+      ? session.writingDone - (feedback ? 1 : 0)
+      : session.cardsDone;
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -499,7 +537,7 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
           </Button>
         )}
       </div>
-      {session.mode === 'material' && (
+      {session.mode === 'material' && !session.mixed && (
         <ol aria-label="Этапы занятия" className="mb-6 flex flex-wrap gap-2 text-xs">
           {['Карточки', 'Задания', 'Результат'].map((label, index) => (
             <li
@@ -528,11 +566,13 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
       >
         {completed
           ? 'Занятие завершено'
-          : isWriting
-            ? 'Напиши по-итальянски'
-            : session.phase === 'bridge'
-              ? 'Теперь напиши слова'
-              : 'Сначала — вспомни перевод'}
+          : isChoice
+            ? 'Выбери перевод'
+            : isWriting
+              ? 'Напиши по-итальянски'
+              : session.phase === 'bridge'
+                ? 'Теперь напиши слова'
+                : 'Вспомни перевод'}
       </h1>
       {error && (
         <p className="form-message error" role="alert">
@@ -547,19 +587,21 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
           </button>
         </p>
       )}
-      {session.phase === 'cards' && session.current && (
-        <>
-          <SessionProgress done={progress} total={session.total} />
-          <LearningFlashcard
-            key={session.current.id}
-            term={session.current.term!}
-            translation={session.current.translation}
-            example={session.current.example}
-            pending={pending}
-            onRate={(rating) => void command(`/cards/${session.current!.id}`, { rating })}
-          />
-        </>
-      )}
+      {!feedback &&
+        (session.phase === 'cards' || (session.phase === 'mixed' && kind === 'card')) &&
+        session.current && (
+          <>
+            <SessionProgress done={progress} total={session.total} />
+            <LearningFlashcard
+              key={session.current.id}
+              term={session.current.term!}
+              translation={session.current.translation!}
+              example={session.current.example}
+              pending={pending}
+              onRate={(rating) => void command(`/cards/${session.current!.id}`, { rating })}
+            />
+          </>
+        )}
       {session.phase === 'bridge' && !feedback && (
         <>
           <p className="mb-4 text-muted">
@@ -686,7 +728,75 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
                     setAnswer('');
                   }}
                 >
-                  {session.phase === 'complete' ? 'Посмотреть результат' : 'Следующее слово'}
+                  {session.phase === 'complete'
+                    ? 'Посмотреть результат'
+                    : session.mixed
+                      ? 'Следующее задание'
+                      : 'Следующее слово'}
+                </Button>
+              </>
+            )}
+          </section>
+        </>
+      )}
+      {isChoice && (
+        <>
+          <SessionProgress done={progress} total={session.total} />
+          <section className="rounded-2xl border border-line bg-surface p-5 sm:p-8">
+            <h2
+              lang="it"
+              className="mb-6 break-words text-3xl font-medium tracking-tight sm:text-4xl"
+            >
+              {feedback?.term ?? session.current?.term}
+            </h2>
+            {!feedback ? (
+              <div className="grid gap-3" role="group" aria-label="Варианты перевода">
+                {session.current?.options?.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    disabled={pending}
+                    className="min-h-14 rounded-xl border border-line px-5 py-3 text-left text-base transition-colors hover:bg-olive-soft disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
+                    onClick={() => void check(false, option.id)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+                <Button variant="ghost" disabled={pending} onClick={() => void check(true)}>
+                  Не помню
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div
+                  role="status"
+                  className={`rounded-xl p-5 ${feedback.correct ? 'bg-olive-soft' : 'bg-lemon-soft'}`}
+                >
+                  <h3 className="mb-3 text-base font-semibold">
+                    {feedback.correct ? 'Верно' : 'Давай запомним'}
+                  </h3>
+                  <p className="mb-3 break-words text-2xl font-medium">{feedback.expected}</p>
+                  {!feedback.correct && feedback.answer && (
+                    <p className="text-sm">Твой выбор: {feedback.answer}</p>
+                  )}
+                  {feedback.message !== 'Верно' && (
+                    <p className="mt-3 text-sm">{feedback.message}</p>
+                  )}
+                  {feedback.example && (
+                    <p lang="it" className="mt-3 text-sm text-muted">
+                      {feedback.example}
+                    </p>
+                  )}
+                </div>
+                <Button
+                  ref={next}
+                  className="mt-6"
+                  onClick={() => {
+                    setFeedback(null);
+                    setAnswer('');
+                  }}
+                >
+                  {session.phase === 'complete' ? 'Посмотреть результат' : 'Следующее задание'}
                 </Button>
               </>
             )}
@@ -705,18 +815,28 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
               <div>
                 <dt className="text-sm text-muted">Карточки</dt>
                 <dd className="mt-1 text-xl font-medium">
-                  {session.cardsDone} / {session.total}
+                  {session.mixed ? session.cardsDone : `${session.cardsDone} / ${session.total}`}
                 </dd>
               </div>
             )}
-            <div>
-              <dt className="text-sm text-muted">Верных ответов</dt>
-              <dd className="mt-1 text-xl font-medium">
-                {session.writingDone
-                  ? `${session.writingCorrect} / ${session.writingDone}`
-                  : 'Задания не проходили'}
-              </dd>
-            </div>
+            {(!session.mixed || session.writingDone > 0) && (
+              <div>
+                <dt className="text-sm text-muted">Написано верно</dt>
+                <dd className="mt-1 text-xl font-medium">
+                  {session.writingDone
+                    ? `${session.writingCorrect} / ${session.writingDone}`
+                    : 'Задания не проходили'}
+                </dd>
+              </div>
+            )}
+            {session.choiceDone > 0 && (
+              <div>
+                <dt className="text-sm text-muted">Переводов выбрано верно</dt>
+                <dd className="mt-1 text-xl font-medium">
+                  {session.choiceCorrect} / {session.choiceDone}
+                </dd>
+              </div>
+            )}
           </dl>
           <h2 className="mb-2 text-xl font-semibold">Слова для закрепления · {difficult.length}</h2>
           <p className="mb-4 text-sm text-muted">
@@ -737,7 +857,7 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
                 {item.correct === false
                   ? item.skipped
                     ? 'Не помню'
-                    : `Твой ответ: ${item.answer}`
+                    : `${item.kind === 'choice' ? 'Твой выбор' : 'Твой ответ'}: ${item.answer}`
                   : item.cardRating === 1
                     ? 'Не знаю'
                     : 'Трудно'}
@@ -746,7 +866,7 @@ function WordPracticeSession({ sessionId }: { sessionId: string }) {
           ))}
           {!difficult.length && (
             <p className="rounded-xl bg-olive-soft p-5 text-sm">
-              {session.writingDone || session.cardsDone
+              {session.writingDone || session.cardsDone || session.choiceDone
                 ? 'В пройденной части занятия нет сложных слов.'
                 : 'Заданий пока не было.'}
             </p>

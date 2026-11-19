@@ -467,13 +467,29 @@ function AppShell({ children }: { children?: ReactNode }) {
   const { data } = authClient.useSession();
   const { pathname } = useLocation();
   const wordSession = /^\/practice\/words\/[^/]+\/?$/.test(pathname);
+  const isPractice = pathname === '/practice' || pathname.startsWith('/practice/');
+  const scrollRegion = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     main.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
+    scrollRegion.current?.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname]);
+  const content = (
+    <>
+      <main
+        className={`page-content ${isPractice ? '!pb-8' : '!pb-32'} focus-visible:outline-none`}
+        id="main"
+        ref={main}
+        tabIndex={-1}
+      >
+        <PageMotion key={pathname}>{children ?? <Outlet />}</PageMotion>
+      </main>
+      {!wordSession && <PageVine className={isPractice ? '!mb-0' : ''} />}
+    </>
+  );
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className={`flex flex-col ${isPractice ? 'practice-shell overflow-hidden' : 'min-h-dvh'}`}>
       <header className="app-header">
         <div className="mx-auto flex min-h-[76px] w-full max-w-[1440px] items-center justify-between gap-4 px-page">
           <Link className="wordmark" to="/">
@@ -494,22 +510,26 @@ function AppShell({ children }: { children?: ReactNode }) {
                 {data?.user?.name?.slice(0, 1).toLocaleUpperCase('ru') ?? 'Л'}
               </span>
             </NavLink>
-            {pathname === '/practice' && <FloatingMenu placement="header" />}
           </div>
         </div>
       </header>
-      <main
-        className="page-content !pb-32 focus-visible:outline-none"
-        id="main"
-        ref={main}
-        tabIndex={-1}
-      >
-        <PageMotion key={pathname}>{children ?? <Outlet />}</PageMotion>
-      </main>
-      {!wordSession && (
+      {isPractice ? (
         <>
-          <PageVine />
-          {pathname !== '/practice' && <FloatingMenu />}
+          <div
+            ref={scrollRegion}
+            data-practice-scroll
+            className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent]"
+          >
+            <div className="flex min-h-full flex-col">{content}</div>
+          </div>
+          <div className="practice-dock flex shrink-0 justify-center bg-canvas pt-3 pb-[calc(20px+env(safe-area-inset-bottom))]">
+            <FloatingMenu docked />
+          </div>
+        </>
+      ) : (
+        <>
+          {content}
+          <FloatingMenu />
         </>
       )}
     </div>

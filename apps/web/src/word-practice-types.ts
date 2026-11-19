@@ -1,17 +1,23 @@
 export type WordPracticeSession = {
   id: string;
   mode: 'writing' | 'material';
-  phase: 'cards' | 'bridge' | 'writing' | 'complete';
+  phase: 'cards' | 'bridge' | 'writing' | 'mixed' | 'complete';
+  mixed: boolean;
   materialId: string | null;
   materialTitle: string | null;
   updatedAt: string;
   total: number;
+  done: number;
   cardsDone: number;
   writingDone: number;
   writingCorrect: number;
+  choiceDone: number;
+  choiceCorrect: number;
   current: {
     id: string;
-    translation: string;
+    kind: 'card' | 'writing' | 'choice';
+    translation?: string;
+    options?: { id: string; label: string }[];
     partOfSpeech: string | null;
     multipleForms: boolean;
     term?: string;
@@ -20,6 +26,7 @@ export type WordPracticeSession = {
   results: {
     id: string;
     vocabItemId: string;
+    kind: string;
     term: string;
     translation: string;
     cardRating: number | null;
@@ -30,6 +37,7 @@ export type WordPracticeSession = {
   }[];
 };
 export type WordFeedback = {
+  kind: 'writing' | 'choice';
   translation: string;
   partOfSpeech: string | null;
   multipleForms: boolean;

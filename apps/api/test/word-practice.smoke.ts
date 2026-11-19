@@ -169,6 +169,118 @@ try {
   const finished = await practice.finish(owner.request, repeat.id);
   assert.equal(finished.phase, 'complete');
   assert.equal(finished.writingDone, 1);
+  const mixedKey = randomUUID();
+  const [mixed, sameMixed] = await Promise.all([
+    practice.start(owner.request, { ...payload, requestKey: mixedKey, mixed: true }),
+    practice.start(owner.request, { ...payload, requestKey: mixedKey, mixed: true }),
+  ]);
+  assert.equal(mixed.id, sameMixed.id);
+  assert.equal(mixed.phase, 'mixed');
+  assert.equal(mixed.mixed, true);
+  const storedMixed = await prisma.wordPracticeItem.findMany({
+    where: { sessionId: mixed.id },
+    orderBy: { position: 'asc' },
+  });
+  assert.deepEqual(new Set(storedMixed.map((i) => i.kind)), new Set(['card', 'writing', 'choice']));
+  let active = mixed;
+  while (active.phase !== 'complete') {
+    const current = active.current!;
+    const reopened = await practice.detail(owner.request, active.id);
+    assert.deepEqual(reopened.current, current);
+    assert.deepEqual(active.results, []);
+    const record = storedMixed.find((i) => i.id === current.id)!;
+    if (current.kind === 'card') {
+      active = await practice.rate(owner.request, active.id, current.id, { rating: 2 });
+      assert.equal(
+        (await practice.rate(owner.request, active.id, current.id, { rating: 3 })).cardsDone,
+        active.cardsDone,
+      );
+    } else {
+      if (current.kind === 'writing') {
+        assert.equal('term' in current, false);
+        assert.equal('example' in current, false);
+      } else {
+        assert.equal('translation' in current, false);
+        assert.equal('example' in current, false);
+        assert.equal(
+          current.options!.some((o) => 'correct' in o),
+          false,
+        );
+        await assert.rejects(
+          practice.answer(owner.request, active.id, current.id, { optionId: 'forged' }),
+        );
+      }
+      const body =
+        current.kind === 'choice'
+          ? { optionId: current.options!.find((o) => o.id !== record.vocabItemId)!.id }
+          : { answer: 'synthetic wrong spelling' };
+      await assert.rejects(practice.answer(other.request, active.id, current.id, body));
+      const [answer, replay] = await Promise.all([
+        practice.answer(owner.request, active.id, current.id, body),
+        practice.answer(owner.request, active.id, current.id, body),
+      ]);
+      assert.equal(answer.feedback.correct, false);
+      assert.equal(replay.feedback.correct, false);
+      assert.equal(answer.session.done, replay.session.done);
+      active = answer.session;
+    }
+  }
+  assert.equal(active.done, 3);
+  assert.equal(active.cardsDone, 1);
+  assert.equal(active.choiceDone, 1);
+  assert.equal(active.writingDone, 1);
+  assert.equal(active.results.filter((i) => i.difficult).length, 3);
+  const choiceRecord = storedMixed.find((item) => item.kind === 'choice')!;
+  const stillWrong = await practice.answer(owner.request, mixed.id, choiceRecord.id, {
+    optionId: choiceRecord.vocabItemId,
+  });
+  assert.equal(stillWrong.feedback.correct, false);
+  let correctSession = await practice.start(owner.request, {
+    ...payload,
+    requestKey: randomUUID(),
+    mixed: true,
+  });
+  while (correctSession.current!.kind !== 'choice') {
+    const current = correctSession.current!;
+    correctSession =
+      current.kind === 'card'
+        ? await practice.rate(owner.request, correctSession.id, current.id, { rating: 3 })
+        : (await practice.answer(owner.request, correctSession.id, current.id, { skip: true }))
+            .session;
+  }
+  const correctItem = await prisma.wordPracticeItem.findUniqueOrThrow({
+    where: { id: correctSession.current!.id },
+  });
+  const correctChoice = await practice.answer(owner.request, correctSession.id, correctItem.id, {
+    optionId: correctItem.vocabItemId,
+  });
+  assert.equal(correctChoice.feedback.correct, true);
+  assert.equal(correctChoice.session.choiceCorrect, 1);
+  assert.equal(correctChoice.session.choiceDone, 1);
+  await practice.finish(owner.request, correctSession.id);
+  const mixedRepeat = await practice.start(owner.request, {
+    mode: 'writing',
+    repeatSessionId: mixed.id,
+    requestKey: randomUUID(),
+    limit: 'all',
+  });
+  assert.equal(mixedRepeat.total, 3);
+  assert.equal(mixedRepeat.phase, 'writing');
+  const verb = await study.addVocabulary(owner.request, {
+    term: 'alzarsi',
+    translation: 'вставать',
+  });
+  await prisma.vocabItem.update({ where: { id: verb.id }, data: { partOfSpeech: 'Глагол' } });
+  const byPart = await practice.start(owner.request, {
+    mode: 'writing',
+    partOfSpeech: 'Глагол',
+    requestKey: randomUUID(),
+    limit: 'all',
+  });
+  assert.equal(byPart.total, 1);
+  assert.equal(byPart.current!.partOfSpeech, 'Глагол');
+  await prisma.vocabItem.delete({ where: { id: verb.id } });
+  assert.equal((await practice.detail(owner.request, byPart.id)).phase, 'complete');
   assert.deepEqual(
     await prisma.reviewState.findMany({ where: { userId: owner.id }, include: { events: true } }),
     beforeStates,
@@ -216,7 +328,7 @@ try {
     0,
   );
   console.log(
-    'word_practice=PASS owner_isolation=PASS concurrent_start_and_answer=PASS no_answer_leak=PASS finite_queue=PASS persisted_results_and_repeat=PASS unchanged_fsrs=PASS cascading_deletion=PASS',
+    'mixed_formats_and_choices=PASS part_of_speech=PASS legacy_sessions=PASS word_practice=PASS owner_isolation=PASS concurrent_start_and_answer=PASS no_answer_leak=PASS finite_queue=PASS persisted_results_and_repeat=PASS unchanged_fsrs=PASS cascading_deletion=PASS',
   );
 } finally {
   await prisma.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);

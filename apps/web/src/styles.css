@@ -1,6 +1,20 @@
 @import 'tailwindcss';
 @import './components/ui/controls.css';
 
+.practice-shell {
+  height: 100dvh;
+}
+:root[data-telegram] .practice-shell {
+  height: calc(
+    var(--tg-viewport-stable-height, 100dvh) -
+      max(env(safe-area-inset-top, 0px), var(--telegram-safe-top, 0px)) -
+      max(env(safe-area-inset-bottom, 0px), var(--telegram-safe-bottom, 0px))
+  );
+}
+:root[data-telegram] .practice-dock {
+  padding-bottom: 20px;
+}
+
 /* Host insets are scoped to Telegram; regular browser layout keeps its own spacing. */
 :root[data-telegram] #root {
   min-height: var(--tg-viewport-stable-height, 100dvh);
@@ -10,7 +24,7 @@
   padding-right: max(env(safe-area-inset-right, 0px), var(--telegram-safe-right, 0px));
 }
 
-:root[data-telegram] .floating-navigation:not(.floating-navigation-header) {
+:root[data-telegram] .floating-navigation:not(.floating-navigation-docked) {
   bottom: calc(20px + max(env(safe-area-inset-bottom, 0px), var(--telegram-safe-bottom, 0px)));
 }
 

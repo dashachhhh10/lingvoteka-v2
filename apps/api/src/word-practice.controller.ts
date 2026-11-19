@@ -26,18 +26,22 @@ import { z } from 'zod';
 import { auth } from './auth.js';
 import { prisma } from './database.js';
 import { checkWordAnswer, acceptedWordForms } from './word-answer.js';
+import { mixedTasks, type TranslationOption } from './word-practice-tasks.js';
 
 class StartWordPracticeDto {
   @ApiProperty({ enum: ['writing', 'material'] }) mode!: string;
   @ApiProperty({ description: 'Ключ повторной отправки, созданный клиентом' }) requestKey!: string;
   @ApiPropertyOptional() topic?: string;
+  @ApiPropertyOptional() partOfSpeech?: string;
   @ApiPropertyOptional() materialId?: string;
   @ApiPropertyOptional({ description: 'До 5 слов или весь набор', enum: [5, 'all'] }) limit?:
     number | string;
   @ApiPropertyOptional() repeatSessionId?: string;
+  @ApiPropertyOptional() mixed?: boolean;
 }
 class WordPracticeAnswerDto {
   @ApiPropertyOptional() answer?: string;
+  @ApiPropertyOptional() optionId?: string;
   @ApiPropertyOptional() skip?: boolean;
 }
 class WordPracticeRatingDto {
@@ -48,13 +52,19 @@ const startSchema = z
     mode: z.enum(['writing', 'material']),
     requestKey: z.string().min(10).max(80),
     topic: z.string().min(1).max(80).optional(),
+    partOfSpeech: z.string().min(1).max(80).optional(),
     materialId: z.string().min(1).max(80).optional(),
     limit: z.union([z.literal(5), z.literal('all')]).default(5),
     repeatSessionId: z.string().min(1).max(80).optional(),
+    mixed: z.boolean().default(false),
   })
   .strict();
 const answerSchema = z
-  .object({ answer: z.string().max(160).optional(), skip: z.boolean().optional() })
+  .object({
+    answer: z.string().max(160).optional(),
+    optionId: z.string().min(1).max(80).optional(),
+    skip: z.boolean().optional(),
+  })
   .strict();
 const include = {
   material: { select: { title: true } },
@@ -62,12 +72,17 @@ const include = {
 } satisfies Prisma.WordPracticeSessionInclude;
 type Session = Prisma.WordPracticeSessionGetPayload<{ include: typeof include }>;
 type Database = Prisma.TransactionClient;
+const isDone = (item: Session['items'][number]) =>
+  item.kind === 'card' ? item.cardRating !== null : item.answeredAt !== null;
+const optionsOf = (item: Session['items'][number]): TranslationOption[] =>
+  z.array(z.object({ id: z.string(), label: z.string() })).parse(item.choices ?? []);
 function phaseOf(session: Session) {
   if (session.phase === 'complete' || !session.items.length) return 'complete';
   if (session.phase === 'cards' && session.items.every((item) => item.cardRating !== null))
     return 'bridge';
   if (session.phase === 'writing' && session.items.every((item) => item.answeredAt !== null))
     return 'complete';
+  if (session.phase === 'mixed' && session.items.every(isDone)) return 'complete';
   return session.phase;
 }
 function isDifficult(item: Session['items'][number]) {
@@ -75,31 +90,48 @@ function isDifficult(item: Session['items'][number]) {
 }
 function serialize(session: Session) {
   const phase = phaseOf(session);
+  const mixed = session.items.some((item) => item.kind !== 'legacy');
   const current =
-    phase === 'cards'
-      ? session.items.find((item) => item.cardRating === null)
-      : phase === 'writing'
-        ? session.items.find((item) => !item.answeredAt)
-        : undefined;
+    phase === 'mixed'
+      ? session.items.find((item) => !isDone(item))
+      : phase === 'cards'
+        ? session.items.find((item) => item.cardRating === null)
+        : phase === 'writing'
+          ? session.items.find((item) => !item.answeredAt)
+          : undefined;
   return {
     id: session.id,
     mode: session.mode,
     phase,
+    mixed,
     materialId: session.materialId,
     materialTitle: session.material?.title ?? null,
     updatedAt: session.updatedAt,
     total: session.items.length,
+    done: session.items.filter(isDone).length,
     cardsDone: session.items.filter((item) => item.cardRating !== null).length,
-    writingDone: session.items.filter((item) => item.answeredAt !== null).length,
-    writingCorrect: session.items.filter((item) => item.correct === true).length,
+    writingDone: session.items.filter((item) => item.kind !== 'choice' && item.answeredAt !== null)
+      .length,
+    writingCorrect: session.items.filter((item) => item.kind !== 'choice' && item.correct === true)
+      .length,
+    choiceDone: session.items.filter((item) => item.kind === 'choice' && item.answeredAt !== null)
+      .length,
+    choiceCorrect: session.items.filter((item) => item.kind === 'choice' && item.correct === true)
+      .length,
     current: current
       ? {
           id: current.id,
-          translation: current.vocabItem.translation,
+          kind: phase === 'mixed' ? current.kind : phase === 'cards' ? 'card' : 'writing',
+          ...(current.kind === 'choice'
+            ? { options: optionsOf(current) }
+            : { translation: current.vocabItem.translation }),
           partOfSpeech: current.vocabItem.partOfSpeech,
           multipleForms: acceptedWordForms(current.vocabItem.term).length > 1,
-          ...(phase === 'cards'
-            ? { term: current.vocabItem.term, example: current.vocabItem.example }
+          ...(phase === 'cards' || current.kind === 'card' || current.kind === 'choice'
+            ? { term: current.vocabItem.term }
+            : {}),
+          ...(phase === 'cards' || current.kind === 'card'
+            ? { example: current.vocabItem.example }
             : {}),
         }
       : null,
@@ -109,6 +141,7 @@ function serialize(session: Session) {
         ? session.items.map((item) => ({
             id: item.id,
             vocabItemId: item.vocabItemId,
+            kind: item.kind,
             term: item.vocabItem.term,
             translation: item.vocabItem.translation,
             cardRating: item.cardRating,
@@ -145,7 +178,7 @@ async function transaction<T>(run: (tx: Database) => Promise<T>): Promise<T> {
 }
 
 @Controller('word-practice')
-@ApiTags('Письменная практика')
+@ApiTags('Практика слов')
 @ApiCookieAuth('sessionCookie')
 @ApiUnauthorizedResponse({ description: 'Сессия отсутствует или истекла' })
 export class WordPracticeController {
@@ -210,11 +243,12 @@ export class WordPracticeController {
           ownerId,
           ...(ids ? { id: { in: ids } } : {}),
           ...(input.topic && !ids ? { semanticTopic: input.topic } : {}),
+          ...(input.partOfSpeech && !ids ? { partOfSpeech: input.partOfSpeech } : {}),
           ...(materialId ? { materials: { some: { materialId } } } : {}),
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: input.limit === 'all' ? 1001 : 5,
-        select: { id: true },
+        select: { id: true, translation: true, partOfSpeech: true },
       });
       if (!items.length)
         throw new BadRequestException('В выбранном наборе пока нет сохранённых слов.');
@@ -227,9 +261,14 @@ export class WordPracticeController {
           ownerId,
           requestKey: input.requestKey,
           mode: input.mode,
-          phase: input.mode === 'material' ? 'cards' : 'writing',
+          phase: input.mode === 'material' ? (input.mixed ? 'mixed' : 'cards') : 'writing',
           materialId,
-          items: { create: items.map((word, position) => ({ vocabItemId: word.id, position })) },
+          items: {
+            create:
+              input.mode === 'material' && input.mixed
+                ? mixedTasks(items)
+                : items.map((word, position) => ({ vocabItemId: word.id, position })),
+          },
         },
         include,
       });
@@ -256,26 +295,33 @@ export class WordPracticeController {
       const item = session.items.find((item) => item.id === itemId);
       if (!item) throw new NotFoundException('Слово больше не доступно в занятии.');
       if (item.cardRating !== null) return serialize(session);
+      const mixed = session.phase === 'mixed';
       if (
-        phaseOf(session) !== 'cards' ||
-        session.items.find((item) => item.cardRating === null)?.id !== itemId
+        mixed
+          ? item.kind !== 'card' || session.items.find((i) => !isDone(i))?.id !== itemId
+          : phaseOf(session) !== 'cards' ||
+            session.items.find((i) => i.cardRating === null)?.id !== itemId
       )
         throw new ConflictException('Сначала оцени текущую карточку.');
       await tx.wordPracticeItem.update({
         where: { id: itemId },
         data: { cardRating: parsed.data.rating },
       });
-      const complete = session.items.filter((item) => item.cardRating === null).length === 1;
+      const next = phaseOf(await owned(tx, ownerId, id));
       await tx.wordPracticeSession.update({
         where: { id },
-        data: { phase: complete ? 'bridge' : 'cards', updatedAt: new Date() },
+        data: {
+          phase: next,
+          completedAt: next === 'complete' ? new Date() : null,
+          updatedAt: new Date(),
+        },
       });
       return serialize(await owned(tx, ownerId, id));
     });
   }
   @Post('sessions/:id/answers/:itemId')
   @ApiBody({ type: WordPracticeAnswerDto })
-  @ApiOperation({ summary: 'Проверить написание по собственному словарю' })
+  @ApiOperation({ summary: 'Проверить написание или выбранный перевод по собственному словарю' })
   async answer(
     @Req() request: Request,
     @Param('id') id: string,
@@ -284,50 +330,80 @@ export class WordPracticeController {
   ) {
     const ownerId = await this.userId(request);
     const parsed = answerSchema.safeParse(body);
-    if (!parsed.success || (!parsed.data.skip && !parsed.data.answer?.trim()))
-      throw new BadRequestException('Напиши слово или выбери «Не помню».');
+    if (!parsed.success) throw new BadRequestException('Проверь ответ и попробуй снова.');
     return transaction(async (tx) => {
       const session = await owned(tx, ownerId, id);
-      let item = session.items.find((item) => item.id === itemId);
+      const item = session.items.find((item) => item.id === itemId);
       if (!item) throw new NotFoundException('Слово больше не доступно в занятии.');
+      const mixed = session.phase === 'mixed';
       if (
-        !item.answeredAt &&
-        (phaseOf(session) !== 'writing' ||
-          session.items.find((item) => !item.answeredAt)?.id !== itemId)
+        item.kind === 'card' ||
+        (!item.answeredAt &&
+          (mixed
+            ? session.items.find((i) => !isDone(i))?.id !== itemId
+            : phaseOf(session) !== 'writing' ||
+              session.items.find((i) => !i.answeredAt)?.id !== itemId))
       )
         throw new ConflictException('Сначала ответь на текущее задание.');
-      const synonyms = await tx.vocabItem.findMany({
-        where: {
-          ownerId,
-          normalizedMeaning: item.vocabItem.normalizedMeaning,
-          ...(item.vocabItem.partOfSpeech
-            ? { OR: [{ partOfSpeech: item.vocabItem.partOfSpeech }, { partOfSpeech: null }] }
-            : {}),
-        },
-        select: { term: true },
-      });
-      const feedback = checkWordAnswer(
-        item.vocabItem.term,
-        item.answeredAt ? (item.answer ?? '') : (parsed.data.answer ?? ''),
-        item.answeredAt ? item.skipped : parsed.data.skip === true,
-        synonyms.map((word) => word.term),
-      );
+      let feedback: ReturnType<typeof checkWordAnswer>;
+      if (item.kind === 'choice') {
+        const options = optionsOf(item);
+        const expected = options.find((option) => option.id === item.vocabItemId);
+        if (!expected) throw new ConflictException('Задание недоступно. Выбери другой набор.');
+        const skipped = item.answeredAt ? item.skipped : parsed.data.skip === true;
+        const selected = item.answeredAt
+          ? options.find((option) => option.label === item.answer)
+          : options.find((option) => option.id === parsed.data.optionId);
+        if (!skipped && !selected)
+          throw new BadRequestException('Выбери один из предложенных переводов.');
+        const correct = !skipped && selected?.id === item.vocabItemId;
+        feedback = {
+          correct,
+          skipped,
+          answer: skipped ? '' : selected!.label,
+          expected: expected.label,
+          term: item.vocabItem.term,
+          message: correct
+            ? 'Верно'
+            : 'Посмотри перевод. Это слово останется в результате для повтора.',
+          differences: [],
+        };
+      } else {
+        if (!item.answeredAt && !parsed.data.skip && !parsed.data.answer?.trim())
+          throw new BadRequestException('Напиши слово или выбери «Не помню».');
+        const synonyms = await tx.vocabItem.findMany({
+          where: {
+            ownerId,
+            normalizedMeaning: item.vocabItem.normalizedMeaning,
+            ...(item.vocabItem.partOfSpeech
+              ? { OR: [{ partOfSpeech: item.vocabItem.partOfSpeech }, { partOfSpeech: null }] }
+              : {}),
+          },
+          select: { term: true },
+        });
+        feedback = checkWordAnswer(
+          item.vocabItem.term,
+          item.answeredAt ? (item.answer ?? '') : (parsed.data.answer ?? ''),
+          item.answeredAt ? item.skipped : parsed.data.skip === true,
+          synonyms.map((word) => word.term),
+        );
+      }
       if (!item.answeredAt) {
-        const done = session.items.filter((item) => !item.answeredAt).length === 1;
         await tx.wordPracticeItem.update({
           where: { id: itemId },
           data: {
-            answer: parsed.data.answer ?? '',
+            answer: feedback.answer,
             correct: feedback.correct,
             skipped: parsed.data.skip === true,
             answeredAt: new Date(),
           },
         });
+        const next = phaseOf(await owned(tx, ownerId, id));
         await tx.wordPracticeSession.update({
           where: { id },
           data: {
-            phase: done ? 'complete' : 'writing',
-            completedAt: done ? new Date() : null,
+            phase: next,
+            completedAt: next === 'complete' ? new Date() : null,
             updatedAt: new Date(),
           },
         });
@@ -336,6 +412,7 @@ export class WordPracticeController {
         session: serialize(await owned(tx, ownerId, id)),
         feedback: {
           ...feedback,
+          kind: item.kind === 'choice' ? 'choice' : 'writing',
           example: item.vocabItem.example,
           translation: item.vocabItem.translation,
           partOfSpeech: item.vocabItem.partOfSpeech,

@@ -13,22 +13,12 @@ export const navigation = [
 ];
 
 /** A navigation disclosure: native links, rather than application-menu roles. */
-export default function FloatingMenu({
-  placement = 'floating',
-}: {
-  placement?: 'floating' | 'header';
-}) {
+export default function FloatingMenu({ docked = false }: { docked?: boolean }) {
   const { pathname } = useLocation();
-  return <MenuDisclosure key={pathname} pathname={pathname} placement={placement} />;
+  return <MenuDisclosure key={pathname} pathname={pathname} docked={docked} />;
 }
 
-function MenuDisclosure({
-  pathname,
-  placement,
-}: {
-  pathname: string;
-  placement: 'floating' | 'header';
-}) {
+function MenuDisclosure({ pathname, docked }: { pathname: string; docked: boolean }) {
   const [open, setOpen] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -62,7 +52,7 @@ function MenuDisclosure({
   return (
     <div
       ref={container}
-      className={`floating-navigation z-50 ${placement === 'header' ? 'floating-navigation-header relative' : 'fixed left-1/2 -translate-x-1/2'}`}
+      className={`floating-navigation z-50 ${docked ? 'floating-navigation-docked relative' : 'fixed left-1/2 -translate-x-1/2'}`}
       data-open={open}
       data-keyboard={keyboard}
       onBlur={(event) => {
