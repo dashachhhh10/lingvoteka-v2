@@ -10,7 +10,7 @@
   padding-right: max(env(safe-area-inset-right, 0px), var(--telegram-safe-right, 0px));
 }
 
-:root[data-telegram] .floating-navigation {
+:root[data-telegram] .floating-navigation:not(.floating-navigation-header) {
   bottom: calc(20px + max(env(safe-area-inset-bottom, 0px), var(--telegram-safe-bottom, 0px)));
 }
 

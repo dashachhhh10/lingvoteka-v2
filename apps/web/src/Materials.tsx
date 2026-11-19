@@ -890,9 +890,19 @@ export function MaterialDetailPage() {
               <p>Слова этого материала можно повторять отдельно от общей очереди.</p>
             </div>
             {material.vocabulary.length > 0 && (
-              <ActionLink to={`/review?materialId=${encodeURIComponent(material.id)}`}>
-                Карточки этого материала
-              </ActionLink>
+              <div className="flex flex-wrap gap-3">
+                <ActionLink
+                  to={`/practice?tab=words&materialId=${encodeURIComponent(material.id)}`}
+                >
+                  Закрепить материал
+                </ActionLink>
+                <ActionLink
+                  variant="secondary"
+                  to={`/review?materialId=${encodeURIComponent(material.id)}`}
+                >
+                  Карточки этого материала
+                </ActionLink>
+              </div>
             )}
           </div>
           <section className="review-section">

@@ -27,6 +27,7 @@ import { MaterialDetailPage, MaterialsPage, NewMaterialPage } from './Materials'
 import { ReviewPage, VocabularyPage } from './Vocabulary';
 import { api } from './api';
 import { PracticePage, PracticeTopicPage } from './Practice';
+import { WordPracticeSessionPage } from './WordPractice';
 import { GrammarDetailPage, GrammarPage } from './Grammar';
 import { LandingPage } from './Landing';
 import { ActionLink } from './components/ui/button';
@@ -465,6 +466,7 @@ function ResetPasswordPage() {
 function AppShell({ children }: { children?: ReactNode }) {
   const { data } = authClient.useSession();
   const { pathname } = useLocation();
+  const wordSession = /^\/practice\/words\/[^/]+\/?$/.test(pathname);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     main.current?.focus({ preventScroll: true });
@@ -492,6 +494,7 @@ function AppShell({ children }: { children?: ReactNode }) {
                 {data?.user?.name?.slice(0, 1).toLocaleUpperCase('ru') ?? 'Л'}
               </span>
             </NavLink>
+            {pathname === '/practice' && <FloatingMenu placement="header" />}
           </div>
         </div>
       </header>
@@ -503,8 +506,12 @@ function AppShell({ children }: { children?: ReactNode }) {
       >
         <PageMotion key={pathname}>{children ?? <Outlet />}</PageMotion>
       </main>
-      <PageVine />
-      <FloatingMenu />
+      {!wordSession && (
+        <>
+          <PageVine />
+          {pathname !== '/practice' && <FloatingMenu />}
+        </>
+      )}
     </div>
   );
 }
@@ -679,8 +686,22 @@ function TodayPage() {
             понадобится.
           </p>
         </div>
-        <ActionLink className="shrink-0 self-start sm:self-center" to="/practice">
+        <ActionLink className="shrink-0 self-start sm:self-center" to="/practice?tab=grammar">
           Начать практику
+        </ActionLink>
+      </section>
+      <section
+        className="mt-5 flex flex-wrap items-center justify-between gap-4 border-y border-line py-5"
+        aria-labelledby="today-writing-title"
+      >
+        <div>
+          <h2 id="today-writing-title" className="m-0 text-xl font-medium">
+            Вспомни слово самостоятельно
+          </h2>
+          <p className="mb-0 mt-2 text-sm text-muted">Переведи слово с русского на итальянский.</p>
+        </div>
+        <ActionLink variant="secondary" to="/practice?tab=words">
+          Написать слова
         </ActionLink>
       </section>
       <section className="mt-12 sm:mt-16" aria-labelledby="today-sections-title">
@@ -830,6 +851,7 @@ export function App() {
               <Route path="materials/:id" element={<MaterialDetailPage />} />
               <Route path="vocabulary" element={<VocabularyPage />} />
               <Route path="practice" element={<PracticePage />} />
+              <Route path="practice/words/:sessionId" element={<WordPracticeSessionPage />} />
               <Route path="practice/:id" element={<PracticeTopicPage />} />
               <Route path="grammar" element={<GrammarPage />} />
               <Route path="grammar/:id" element={<GrammarDetailPage />} />

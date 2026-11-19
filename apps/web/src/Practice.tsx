@@ -1,12 +1,68 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from './api';
+import { WordPracticeChooser } from './WordPractice';
 import { ActionLink, Button, ControlIcon } from './components/ui/button';
 import { SearchField } from './components/ui/fields';
 import type { Check, Exercise, Topic, TopicListItem } from './grammar-types';
 
 export function PracticePage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'grammar' ? 'grammar' : 'words';
+  function choose(value: string) {
+    const next = new URLSearchParams(params);
+    next.set('tab', value);
+    if (value === 'grammar') next.delete('materialId');
+    setParams(next);
+  }
+  return (
+    <>
+      <h1 className="mb-2 text-4xl font-semibold tracking-tight sm:text-[42px]">
+        Практика<span className="wordmark-dot">.</span>
+      </h1>
+      <p className="max-w-3xl text-base leading-relaxed text-muted">
+        Вспомни слова без подсказки или потренируй грамматику. В своём темпе, на своих материалах.
+      </p>
+      <div
+        className="mt-5 flex gap-7 border-b border-line"
+        role="tablist"
+        aria-label="Вид практики"
+      >
+        {[
+          { value: 'words', label: 'Слова' },
+          { value: 'grammar', label: 'Грамматика' },
+        ].map((item) => (
+          <button
+            type="button"
+            key={item.value}
+            id={`practice-${item.value}`}
+            role="tab"
+            aria-selected={tab === item.value}
+            aria-controls="practice-panel"
+            tabIndex={tab === item.value ? 0 : -1}
+            className="min-h-11 border-b-2 border-transparent px-1 py-2.5 text-sm font-medium text-muted aria-selected:border-action aria-selected:text-ink"
+            onClick={() => choose(item.value)}
+            onKeyDown={(event) => {
+              if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+                event.preventDefault();
+                const value = tab === 'words' ? 'grammar' : 'words';
+                choose(value);
+                document.getElementById(`practice-${value}`)?.focus();
+              }
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div id="practice-panel" role="tabpanel" aria-labelledby={`practice-${tab}`} tabIndex={0}>
+        {tab === 'words' ? <WordPracticeChooser /> : <GrammarPracticeContent />}
+      </div>
+    </>
+  );
+}
+function GrammarPracticeContent() {
   const topicsQuery = useQuery({
     queryKey: ['grammar'],
     queryFn: () => api<TopicListItem[]>('/api/grammar'),
@@ -24,14 +80,7 @@ export function PracticePage() {
   );
   return (
     <>
-      <p className="eyebrow">ОТ ПОНИМАНИЯ — К УВЕРЕННОСТИ</p>
-      <h1 className="page-title">
-        Практика<span className="wordmark-dot">.</span>
-      </h1>
-      <p className="page-lead max-w-2xl">
-        Выбери тему и начни с заданий. Объяснение всегда рядом, если понадобится.
-      </p>
-      <div className="mt-10 grid items-start gap-8 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] lg:gap-12">
+      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] lg:gap-12">
         <section
           className="flex flex-col items-start rounded-3xl border border-line bg-surface p-6 sm:p-8"
           aria-labelledby="practice-intro-title"
@@ -177,7 +226,7 @@ export function PracticeTopicPage() {
   if (query.isError || !query.data)
     return (
       <>
-        <Link className="back-link" to="/practice">
+        <Link className="back-link" to="/practice?tab=grammar">
           ← К выбору темы
         </Link>
         <p role="alert" className="text-muted">
@@ -191,7 +240,7 @@ export function PracticeTopicPage() {
   const topic = query.data;
   return (
     <div className="mx-auto max-w-3xl">
-      <Link className="back-link" to="/practice">
+      <Link className="back-link" to="/practice?tab=grammar">
         ← К выбору темы
       </Link>
       <p className="eyebrow">ГРАММАТИЧЕСКАЯ ПРАКТИКА</p>
@@ -361,7 +410,7 @@ export function GrammarPractice({
           {mistakes.length > 0 && (
             <Button onClick={() => restart(mistakes, true)}>Повторить ошибки</Button>
           )}
-          <ActionLink variant="secondary" to="/practice">
+          <ActionLink variant="secondary" to="/practice?tab=grammar">
             Выбрать другую тему
           </ActionLink>
           <Button variant="ghost" onClick={() => restart(topic.exercises.slice(0, 5), false)}>
@@ -376,7 +425,7 @@ export function GrammarPractice({
         <span>
           {retryRound ? 'Повтор ошибок' : 'Задание'} {index + 1} из {queue.length}
         </span>
-        <Link className="text-olive underline underline-offset-4" to="/practice">
+        <Link className="text-olive underline underline-offset-4" to="/practice?tab=grammar">
           Закончить
         </Link>
       </div>
