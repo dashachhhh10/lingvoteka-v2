@@ -1,0 +1,359 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String                @id
+  name                 String
+  email                String                @unique
+  emailVerified        Boolean               @default(false)
+  image                String?
+  theme                String                @default("system")
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  sessions             Session[]
+  accounts             Account[]
+  materials            Material[]
+  vocabItems           VocabItem[]
+  grammarTopics        GrammarTopic[]
+  reviewStates         ReviewState[]
+  deferredCards        DeferredCard[]
+  exerciseAttempts     ExerciseAttempt[]
+  telegramIdentity     TelegramIdentity?
+  telegramSubmissions  TelegramSubmission[]
+  wordPracticeSessions WordPracticeSession[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model TelegramIdentity {
+  telegramId String   @id
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model Material {
+  id                   String                @id @default(cuid())
+  ownerId              String
+  owner                User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title                String
+  lessonDate           DateTime?
+  deadline             DateTime?
+  noteText             String?
+  status               String                @default("DRAFT")
+  analysisDraft        Json?
+  analysisError        String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  files                MaterialFile[]
+  vocabulary           MaterialVocab[]
+  grammar              MaterialGrammar[]
+  telegramSubmission   TelegramSubmission?
+  wordPracticeSessions WordPracticeSession[]
+
+  @@index([ownerId, createdAt])
+}
+
+model MaterialFile {
+  id         String   @id @default(cuid())
+  materialId String
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  name       String
+  mimeType   String
+  byteSize   Int
+  storageKey String
+  createdAt  DateTime @default(now())
+}
+
+model VocabItem {
+  manuallyAdded     Boolean            @default(false)
+  id                String             @id @default(cuid())
+  ownerId           String
+  owner             User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  term              String
+  normalized        String
+  translation       String
+  normalizedMeaning String
+  example           String?
+  partOfSpeech      String?
+  semanticTopic     String?
+  categoryStatus    String             @default("PENDING")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  materials         MaterialVocab[]
+  flashcards        Flashcard[]
+  wordPracticeItems WordPracticeItem[]
+
+  @@unique([ownerId, normalized, normalizedMeaning])
+  @@index([ownerId, normalized])
+  @@index([categoryStatus, ownerId])
+}
+
+model GrammarTopic {
+  manuallyAdded  Boolean           @default(false)
+  id             String            @id @default(cuid())
+  ownerId        String
+  owner          User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title          String
+  normalized     String
+  summary        String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  materials      MaterialGrammar[]
+  theory         Json?
+  theoryStatus   String            @default("NOT_GENERATED")
+  theoryError    String?
+  practiceStatus String            @default("NOT_GENERATED")
+  practiceError  String?
+  exercises      GrammarExercise[]
+
+  @@unique([ownerId, normalized])
+}
+
+model MaterialVocab {
+  materialId    String
+  vocabItemId   String
+  sourceExcerpt String?
+  material      Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  vocabItem     VocabItem @relation(fields: [vocabItemId], references: [id], onDelete: Cascade)
+
+  @@id([materialId, vocabItemId])
+}
+
+model MaterialGrammar {
+  materialId     String
+  grammarTopicId String
+  sourceExcerpt  String?
+  material       Material     @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  grammarTopic   GrammarTopic @relation(fields: [grammarTopicId], references: [id], onDelete: Cascade)
+
+  @@id([materialId, grammarTopicId])
+}
+
+model Flashcard {
+  id            String         @id @default(cuid())
+  vocabItemId   String
+  vocabItem     VocabItem      @relation(fields: [vocabItemId], references: [id], onDelete: Cascade)
+  kind          String         @default("IT_TO_RU")
+  createdAt     DateTime       @default(now())
+  reviewStates  ReviewState[]
+  deferredCards DeferredCard[]
+
+  @@unique([vocabItemId, kind])
+}
+
+model DeferredCard {
+  userId      String
+  flashcardId String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flashcard   Flashcard @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+  rating      Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  @@id([userId, flashcardId])
+  @@index([userId, updatedAt])
+}
+
+model ReviewState {
+  id             String        @id @default(cuid())
+  userId         String
+  flashcardId    String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flashcard      Flashcard     @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+  card           Json
+  due            DateTime
+  introducedAt   DateTime      @default(now())
+  lastReviewedAt DateTime      @default(now())
+  events         ReviewEvent[]
+
+  @@unique([userId, flashcardId])
+  @@index([userId, due])
+}
+
+model ReviewEvent {
+  id            String      @id @default(cuid())
+  reviewStateId String
+  reviewState   ReviewState @relation(fields: [reviewStateId], references: [id], onDelete: Cascade)
+  rating        Int
+  reviewedAt    DateTime    @default(now())
+  log           Json
+
+  @@index([reviewStateId, reviewedAt])
+}
+
+model GrammarExercise {
+  id          String            @id @default(cuid())
+  topicId     String
+  topic       GrammarTopic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  position    Int
+  prompt      String
+  options     Json
+  answerIndex Int
+  explanation String
+  attempts    ExerciseAttempt[]
+
+  @@unique([topicId, position])
+}
+
+model ExerciseAttempt {
+  id          String          @id @default(cuid())
+  userId      String
+  exerciseId  String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise    GrammarExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  answerIndex Int
+  correct     Boolean
+  createdAt   DateTime        @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model TelegramSubmission {
+  id                  String           @id @default(cuid())
+  batchKey            String           @unique
+  ownerId             String
+  owner               User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  telegramId          String
+  chatId              String
+  isAlbum             Boolean          @default(false)
+  status              String           @default("PENDING")
+  lastReceivedAt      DateTime         @default(now())
+  claimToken          String?
+  leaseUntil          DateTime?
+  materialId          String?          @unique
+  material            Material?        @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  replyMessageId      Int?
+  notifiedStatus      String?
+  notificationRetryAt DateTime?
+  errorText           String?
+  createdAt           DateTime         @default(now())
+  updates             TelegramUpdate[]
+
+  @@index([status, lastReceivedAt])
+}
+
+model TelegramUpdate {
+  updateId     BigInt              @id
+  chatId       String
+  telegramId   String
+  messageId    String
+  kind         String
+  payload      Json?
+  submissionId String?
+  submission   TelegramSubmission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime            @default(now())
+  handledAt    DateTime?
+
+  @@unique([chatId, messageId])
+  @@index([handledAt, createdAt])
+}
+
+model TelegramBotProfile {
+  botId      String   @id
+  avatarHash String
+  updatedAt  DateTime @updatedAt
+}
+
+// Transactional outbox: file deletion survives API/worker restarts and S3 errors.
+model FileDeletion {
+  id         String   @id @default(cuid())
+  storageKey String   @unique
+  attempts   Int      @default(0)
+  retryAt    DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([retryAt])
+}
+
+model WordPracticeSession {
+  id          String             @id @default(cuid())
+  ownerId     String
+  owner       User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  requestKey  String
+  mode        String
+  phase       String
+  materialId  String?
+  material    Material?          @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  completedAt DateTime?
+  items       WordPracticeItem[]
+
+  @@unique([ownerId, requestKey])
+  @@index([ownerId, updatedAt])
+  @@index([materialId])
+}
+
+model WordPracticeItem {
+  id          String              @id @default(cuid())
+  sessionId   String
+  session     WordPracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  vocabItemId String
+  vocabItem   VocabItem           @relation(fields: [vocabItemId], references: [id], onDelete: Cascade)
+  position    Int
+  kind        String              @default("legacy")
+  choices     Json?
+  cardRating  Int?
+  answer      String?
+  correct     Boolean?
+  skipped     Boolean             @default(false)
+  answeredAt  DateTime?
+
+  @@unique([sessionId, position])
+  @@unique([sessionId, vocabItemId])
+  @@index([vocabItemId])
+}
