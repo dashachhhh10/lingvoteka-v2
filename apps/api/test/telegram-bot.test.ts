@@ -81,7 +81,7 @@ test('start copy and launch buttons are readable and do not expose credentials',
     assert.match(botCopy('start'), /Ciao/);
     assert.doesNotMatch(botCopy('start'), /Меню/);
     for (const { command } of BOT_COMMANDS) {
-      if (command !== 'start') assert.match(botCopy('start'), new RegExp(`^/${command} — `, 'm'));
+      assert.match(botCopy('start'), new RegExp(`^/${command} — `, 'm'));
       const action = parseTelegramMessage({
         update_id: 2,
         message: {

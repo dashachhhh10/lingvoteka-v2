@@ -44,13 +44,13 @@ const mimeByExtension: Record<string, string> = {
 };
 /** One list for the `/` menu (setMyCommands), command parsing and the /start text. */
 export const BOT_COMMANDS = [
+  { command: 'start', description: 'Главное меню' },
   { command: 'phrase', description: 'Разобрать фразу' },
   { command: 'add', description: 'Прислать фото или файл' },
   { command: 'cards', description: 'Повторить слова' },
   { command: 'materials', description: 'Мои материалы' },
   { command: 'app', description: 'Открыть приложение ↗' },
   { command: 'help', description: 'Как это работает' },
-  { command: 'start', description: 'Главное меню' },
 ] as const;
 const commandNames = new Set<string>(BOT_COMMANDS.map(({ command }) => command));
 export type TelegramFile = { fileId: string; name: string; mimeType: string; byteSize?: number };
@@ -128,9 +128,9 @@ export function botCopy(kind: string) {
     case 'start':
       return (
         '🍋 <b>Ciao! Просто напиши мне фразу на итальянском.</b>\nНапример: <code>Il limone è giallo.</code>\n\nЯ найду слова с переводом и грамматические темы. Ты проверишь результат в приложении, сохранишь нужное и получишь карточки для повторения. Можно прислать и фото или файл.\n\n<b>Команды:</b>\n' +
-        BOT_COMMANDS.filter(({ command }) => command !== 'start')
-          .map(({ command, description }) => `/${command} — ${description.toLowerCase()}`)
-          .join('\n')
+        BOT_COMMANDS.map(
+          ({ command, description }) => `/${command} — ${description.toLowerCase()}`,
+        ).join('\n')
       );
     case 'phrase':
       return '<b>Напиши фразу прямо в этот чат.</b>\nНапример: <code>Il limone è giallo.</code>\n\nОтправь её обычным сообщением — команда перед текстом не нужна. Можно написать несколько предложений сразу.\n\nЯ найду слова с переводом и грамматические темы, затем дам кнопку «Проверить слова и темы ↗». В приложении ты выберешь, что сохранить. Карточки можно открыть отдельно, когда захочешь.';
