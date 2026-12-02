@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://api-production-85dd.up.railway.app/api/:path*"
+      "destination": "https://193-7-203-229.sslip.io/api/:path*"
     },
     { "source": "/:path*", "destination": "/index.html" }
   ]
