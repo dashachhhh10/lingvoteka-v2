@@ -6,6 +6,8 @@ import { PageVine } from './PageVine';
 import { TiltedGridHero, type TiltedGridCard } from './components/ui/tilted-grid-hero';
 import { ActionLink } from './components/ui/button';
 
+const telegramBotUrl = 'https://t.me/LingvotekaApp';
+
 const sampleWords: TiltedGridCard[] = [
   {
     word: 'il limone',
@@ -85,6 +87,9 @@ export function LandingPage() {
             <a className="transition-colors hover:text-ink" href="#how-it-works">
               Как это работает
             </a>
+            <a className="transition-colors hover:text-ink" href="#telegram">
+              Telegram
+            </a>
           </nav>
           <div className="flex items-center gap-3">
             <ThemeSwitch />
@@ -140,6 +145,36 @@ export function LandingPage() {
             </div>
           </TiltedGridHero>
           <PageVine className="!mb-0" />
+        </section>
+
+        <section id="telegram" aria-labelledby="landing-telegram-title">
+          <div className="mx-auto grid max-w-[1360px] gap-8 px-page py-12 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-12 sm:py-16">
+            <div>
+              <h2
+                id="landing-telegram-title"
+                className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-tight tracking-[-0.03em] text-balance"
+              >
+                Lingvoteka в Telegram
+              </h2>
+              <p className="mt-3 max-w-[50ch] leading-7 text-muted">
+                Пришли боту фразу на итальянском, фото или файл с урока, и он подготовит разбор.
+              </p>
+              <ActionLink to={telegramBotUrl} reloadDocument className="mt-5">
+                Открыть в Telegram
+              </ActionLink>
+            </div>
+            <figure className="hidden text-center sm:block">
+              <img
+                src="/telegram-bot-qr.png"
+                alt="QR-код бота @LingvotekaApp"
+                width="132"
+                height="132"
+                loading="lazy"
+                className="mx-auto size-[132px] rounded-xl"
+              />
+              <figcaption className="mt-2 text-sm text-muted">Наведи камеру телефона</figcaption>
+            </figure>
+          </div>
         </section>
 
         <section id="how-it-works" className="border-y border-line bg-surface">
