@@ -51,8 +51,13 @@ const steps = [
   },
   {
     number: '03',
-    title: 'Потренируйся',
-    text: 'Сохранённые слова появятся в карточках. Для грамматических тем можно открыть объяснения и выполнить упражнения с проверкой ответов.',
+    title: 'Закрепи слова',
+    text: 'Возвращайся к словам в словаре, повторяй их по карточкам или пиши перевод с русского на итальянский.',
+  },
+  {
+    number: '04',
+    title: 'Потренируй грамматику',
+    text: 'Открой объяснение темы на примерах из урока или сразу начни упражнения с проверкой ответов.',
   },
 ];
 
@@ -60,11 +65,25 @@ export function LandingPage() {
   const pageRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
+    const scrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    const { hash, pathname, search } = window.location;
+    if (hash === '#demo') {
+      window.history.replaceState(window.history.state, '', pathname + search);
+    }
     const section = document.getElementById(window.location.hash.slice(1));
     if (section && pageRef.current?.contains(section)) {
       section.scrollIntoView({ behavior: 'instant' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
+    return () => {
+      window.history.scrollRestoration = scrollRestoration;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const context = gsap.context(() => {
       gsap.from('[data-landing-reveal]', {
@@ -121,7 +140,7 @@ export function LandingPage() {
               className="mx-auto mt-5 max-w-[54ch] text-base leading-relaxed text-muted sm:text-lg"
             >
               Загрузи конспект, фото или PDF. Lingvoteka найдёт слова с переводом и грамматические
-              темы. Проверь разбор и сохрани нужное для повторения.
+              темы. Проверь разбор, затем повторяй слова и тренируй грамматику.
             </p>
             <div data-landing-reveal className="mt-6">
               <ActionLink to="/register">Создать аккаунт</ActionLink>
@@ -139,17 +158,13 @@ export function LandingPage() {
           <PageVine className="!mb-0" />
         </section>
 
-        <section
-          id="demo"
-          aria-labelledby="landing-demo-title"
-          className="border-y border-line bg-surface"
-        >
+        <section aria-labelledby="landing-demo-title" className="border-y border-line bg-surface">
           <div className="mx-auto max-w-[1120px] px-page py-12 sm:py-18">
             <h2
               id="landing-demo-title"
               className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-tight tracking-[-0.03em] text-balance"
             >
-              От конспекта до карточки
+              От конспекта к занятиям
             </h2>
             <LessonPreview />
           </div>
@@ -189,7 +204,7 @@ export function LandingPage() {
           <div className="mx-auto max-w-[1360px] px-page py-20 sm:py-28">
             <div className="grid gap-8 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-16">
               <h2 className="max-w-[11ch] font-display text-[clamp(2.25rem,4.5vw,4.25rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-balance">
-                Как работает разбор
+                Как проходят занятия
               </h2>
               <div className="border-t border-line">
                 {steps.map((step) => (
