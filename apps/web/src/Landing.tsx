@@ -3,7 +3,6 @@ import gsap from 'gsap';
 import { Link } from 'react-router-dom';
 import { ThemeSwitch } from './theme';
 import { PageVine } from './PageVine';
-import { LessonPreview } from './LessonPreview';
 import { TiltedGridHero, type TiltedGridCard } from './components/ui/tilted-grid-hero';
 import { ActionLink } from './components/ui/button';
 
@@ -156,18 +155,6 @@ export function LandingPage() {
             className="h-[190px] w-full sm:h-[240px]"
           />
           <PageVine className="!mb-0" />
-        </section>
-
-        <section aria-labelledby="landing-demo-title" className="border-y border-line bg-surface">
-          <div className="mx-auto max-w-[1120px] px-page py-12 sm:py-18">
-            <h2
-              id="landing-demo-title"
-              className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-tight tracking-[-0.03em] text-balance"
-            >
-              От конспекта к занятиям
-            </h2>
-            <LessonPreview />
-          </div>
         </section>
 
         <section id="telegram" aria-labelledby="landing-telegram-title">
