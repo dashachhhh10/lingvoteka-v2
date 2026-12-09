@@ -59,6 +59,11 @@ export function LandingPage() {
   const pageRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
+    const section = document.getElementById(window.location.hash.slice(1));
+    if (section && pageRef.current?.contains(section)) {
+      section.scrollIntoView({ behavior: 'instant' });
+    }
+
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const context = gsap.context(() => {
       gsap.from('[data-landing-reveal]', {
