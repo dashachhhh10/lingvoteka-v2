@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { Link } from 'react-router-dom';
 import { ThemeSwitch } from './theme';
 import { PageVine } from './PageVine';
+import { LessonPreview } from './LessonPreview';
 import { TiltedGridHero, type TiltedGridCard } from './components/ui/tilted-grid-hero';
 import { ActionLink } from './components/ui/button';
 
@@ -89,9 +90,6 @@ export function LandingPage() {
             aria-label="Навигация лендинга"
             className="hidden items-center gap-7 text-sm font-semibold text-muted sm:flex"
           >
-            <a className="transition-colors hover:text-ink" href="#demo">
-              Демо
-            </a>
             <a className="transition-colors hover:text-ink" href="#how-it-works">
               Как это работает
             </a>
@@ -125,22 +123,8 @@ export function LandingPage() {
               Загрузи конспект, фото или PDF. Lingvoteka найдёт слова с переводом и грамматические
               темы. Проверь разбор и сохрани нужное для повторения.
             </p>
-            <div
-              data-landing-reveal
-              className="mt-6 flex flex-wrap items-center justify-center gap-4 sm:gap-6"
-            >
-              <a
-                href="#demo"
-                className="gradient-button gradient-primary text-center text-sm font-medium"
-              >
-                <span>Смотреть демо</span>
-              </a>
-              <Link
-                to="/register"
-                className="text-sm font-semibold underline decoration-lemon underline-offset-4 hover:text-olive"
-              >
-                Создать аккаунт
-              </Link>
+            <div data-landing-reveal className="mt-6">
+              <ActionLink to="/register">Создать аккаунт</ActionLink>
             </div>
           </div>
           <TiltedGridHero
@@ -167,22 +151,7 @@ export function LandingPage() {
             >
               От конспекта до карточки
             </h2>
-            <p id="landing-demo-description" className="mt-3 max-w-[62ch] leading-7 text-muted">
-              За 24 секунды увидишь, как разобрать текст о покупке на рынке, уточнить перевод и
-              повторить слово на карточке. Видео с подписями.
-            </p>
-            <video
-              className="mt-6 aspect-video w-full rounded-card border border-line bg-canvas"
-              aria-labelledby="landing-demo-title"
-              aria-describedby="landing-demo-description"
-              controls
-              playsInline
-              preload="none"
-              poster="/lingvoteka-demo-poster.jpg"
-            >
-              <source src="/lingvoteka-demo.mp4" type="video/mp4" />
-              <a href="/lingvoteka-demo.mp4">Открыть видео демонстрации</a>
-            </video>
+            <LessonPreview />
           </div>
         </section>
 
@@ -257,12 +226,7 @@ export function LandingPage() {
       </main>
 
       <footer className="border-t border-line px-page py-7 text-sm text-muted">
-        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
-          <span>Lingvoteka · итальянский из твоих уроков</span>
-          <a className="hover:text-ink" href="#demo">
-            Смотреть демо
-          </a>
-        </div>
+        <div className="mx-auto max-w-[1360px]">Lingvoteka · итальянский из твоих уроков</div>
       </footer>
     </div>
   );
