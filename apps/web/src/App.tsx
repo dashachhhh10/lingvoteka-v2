@@ -255,7 +255,6 @@ function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -264,16 +263,9 @@ function RegisterPage() {
     setPending(true);
     setError(null);
     try {
-      const result = await authClient.signUp.email(
-        { name, email, password },
-        { headers: { 'X-Registration-Code': inviteCode } },
-      );
+      const result = await authClient.signUp.email({ name, email, password });
       if (result.error) {
-        setError(
-          result.error.code === 'INVITE_CODE_REQUIRED'
-            ? 'Неверный код приглашения'
-            : translateAuthError(result.error.code, result.error.message),
-        );
+        setError(translateAuthError(result.error.code, result.error.message));
       } else {
         navigate('/', { replace: true });
       }
@@ -286,8 +278,8 @@ function RegisterPage() {
 
   return (
     <AuthFrame
-      title="Создай своё пространство"
-      description="Собери слова и грамматику из уроков в одном месте."
+      title="Создай аккаунт"
+      description="Загружай материалы уроков и сохраняй слова для повторения."
       footer={
         <>
           Уже есть аккаунт? <Link to="/login">Войти</Link>
@@ -328,17 +320,6 @@ function RegisterPage() {
         <p id="password-hint" className="hint">
           Не менее 10 символов.
         </p>
-        <label htmlFor="register-invite">
-          Код приглашения <span className="optional-label">если выдан</span>
-        </label>
-        <input
-          id="register-invite"
-          name="invite"
-          type="text"
-          autoComplete="off"
-          value={inviteCode}
-          onChange={(event) => setInviteCode(event.target.value)}
-        />
         <FormMessage error={error} />
         <button className="primary-button" type="submit" disabled={pending}>
           {pending ? 'Создаём аккаунт…' : 'Зарегистрироваться'}

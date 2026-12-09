@@ -39,9 +39,6 @@ try {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(process.env.REGISTRATION_INVITE_CODE
-        ? { 'X-Registration-Code': process.env.REGISTRATION_INVITE_CODE }
-        : {}),
     },
     body: JSON.stringify({ name: 'Office flow test', email, password }),
   });

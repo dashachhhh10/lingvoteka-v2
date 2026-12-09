@@ -40,18 +40,18 @@ const sampleWords: TiltedGridCard[] = [
 const steps = [
   {
     number: '01',
-    title: 'Собери материал',
-    text: 'Загрузи PDF, презентацию, документ, скриншот или вставь текст с доски. Всё начинается с того, что было на твоём уроке.',
+    title: 'Добавь материал',
+    text: 'Загрузи PDF, презентацию, документ или скриншот. Заметки с урока можно просто вставить текстом.',
   },
   {
     number: '02',
     title: 'Проверь разбор',
-    text: 'AI предложит слова и грамматику, покажет исходные фрагменты. Исправь или убери лишнее перед сохранением.',
+    text: 'Сверь предложенные слова и темы с фрагментами урока. Исправь перевод или убери лишнее перед сохранением.',
   },
   {
     number: '03',
-    title: 'Повторяй в свой момент',
-    text: 'Слова станут карточками с интервальным повторением, а темы — короткой теорией и упражнениями.',
+    title: 'Потренируйся',
+    text: 'Сохранённые слова появятся в карточках. Для грамматических тем можно открыть объяснения и выполнить упражнения с проверкой ответов.',
   },
 ];
 
@@ -84,6 +84,9 @@ export function LandingPage() {
             aria-label="Навигация лендинга"
             className="hidden items-center gap-7 text-sm font-semibold text-muted sm:flex"
           >
+            <a className="transition-colors hover:text-ink" href="#demo">
+              Демо
+            </a>
             <a className="transition-colors hover:text-ink" href="#how-it-works">
               Как это работает
             </a>
@@ -100,51 +103,82 @@ export function LandingPage() {
 
       <main>
         <section aria-labelledby="landing-title">
+          <div className="mx-auto max-w-[960px] px-page pb-5 pt-9 text-center sm:pb-7 sm:pt-14">
+            <h1
+              id="landing-title"
+              data-landing-reveal
+              className="font-display text-[clamp(2.35rem,5.5vw,5rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-balance"
+            >
+              Урок закончился.
+              <br />
+              <span className="text-olive">Итальянский остался.</span>
+            </h1>
+            <p
+              data-landing-reveal
+              className="mx-auto mt-5 max-w-[54ch] text-base leading-relaxed text-muted sm:text-lg"
+            >
+              Загрузи конспект, фото или PDF. Lingvoteka найдёт слова с переводом и грамматические
+              темы. Проверь разбор и сохрани нужное для повторения.
+            </p>
+            <div
+              data-landing-reveal
+              className="mt-6 flex flex-wrap items-center justify-center gap-4 sm:gap-6"
+            >
+              <a
+                href="#demo"
+                className="gradient-button gradient-primary text-center text-sm font-medium"
+              >
+                <span>Смотреть демо</span>
+              </a>
+              <Link
+                to="/register"
+                className="text-sm font-semibold underline decoration-lemon underline-offset-4 hover:text-olive"
+              >
+                Создать аккаунт
+              </Link>
+            </div>
+          </div>
           <TiltedGridHero
             cards={sampleWords}
             speed={5}
             curve={65}
-            tileHeight={26}
-            axis={55}
+            tileHeight={60}
+            axis={50}
             fade={10}
-            className="h-[760px] w-full [--hero-card-axis:42%] sm:h-[820px] sm:[--hero-card-axis:55%]"
-          >
-            <div className="relative z-10 flex h-full flex-col items-center justify-between px-page pb-9 pt-10 text-center sm:pb-12 sm:pt-12">
-              <div className="max-w-[900px]">
-                <p data-landing-reveal className="mb-4 text-sm font-semibold text-olive">
-                  Итальянский из твоих уроков
-                </p>
-                <h1
-                  id="landing-title"
-                  data-landing-reveal
-                  className="font-display text-[clamp(2.5rem,5.5vw,5rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-balance"
-                >
-                  Урок закончился.
-                  <br />
-                  <span className="text-olive">Итальянский остался.</span>
-                </h1>
-              </div>
-              <div className="flex max-w-[600px] flex-col items-center">
-                <p data-landing-reveal className="text-base leading-relaxed text-muted sm:text-lg">
-                  Превращай материалы уроков в свои слова, карточки и практику. Проверяй разбор и
-                  возвращайся к важному в своём ритме.
-                </p>
-                <div
-                  data-landing-reveal
-                  className="mt-6 flex flex-wrap items-center justify-center gap-4 sm:gap-6"
-                >
-                  <ActionLink to="/login">Войти в Lingvoteka</ActionLink>
-                  <Link
-                    to="/register"
-                    className="text-sm font-semibold underline decoration-lemon underline-offset-4 hover:text-olive"
-                  >
-                    Создать аккаунт по приглашению
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </TiltedGridHero>
+            className="h-[190px] w-full sm:h-[240px]"
+          />
           <PageVine className="!mb-0" />
+        </section>
+
+        <section
+          id="demo"
+          aria-labelledby="landing-demo-title"
+          className="border-y border-line bg-surface"
+        >
+          <div className="mx-auto max-w-[1120px] px-page py-12 sm:py-18">
+            <h2
+              id="landing-demo-title"
+              className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-tight tracking-[-0.03em] text-balance"
+            >
+              От конспекта до карточки
+            </h2>
+            <p id="landing-demo-description" className="mt-3 max-w-[62ch] leading-7 text-muted">
+              За 24 секунды увидишь, как разобрать текст о покупке на рынке, уточнить перевод и
+              повторить слово на карточке. Видео с подписями.
+            </p>
+            <video
+              className="mt-6 aspect-video w-full rounded-card border border-line bg-canvas"
+              aria-labelledby="landing-demo-title"
+              aria-describedby="landing-demo-description"
+              controls
+              playsInline
+              preload="none"
+              poster="/lingvoteka-demo-poster.jpg"
+            >
+              <source src="/lingvoteka-demo.mp4" type="video/mp4" />
+              <a href="/lingvoteka-demo.mp4">Открыть видео демонстрации</a>
+            </video>
+          </div>
         </section>
 
         <section id="telegram" aria-labelledby="landing-telegram-title">
@@ -181,9 +215,7 @@ export function LandingPage() {
           <div className="mx-auto max-w-[1360px] px-page py-20 sm:py-28">
             <div className="grid gap-8 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-16">
               <h2 className="max-w-[11ch] font-display text-[clamp(2.25rem,4.5vw,4.25rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-balance">
-                Один урок.
-                <br />
-                Много поводов вернуться.
+                Как работает разбор
               </h2>
               <div className="border-t border-line">
                 {steps.map((step) => (
@@ -206,16 +238,15 @@ export function LandingPage() {
         <section className="mx-auto max-w-[1360px] px-page py-20 sm:py-28">
           <div className="grid gap-10 rounded-card bg-olive-soft p-8 sm:p-12 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
             <div>
-              <p className="mb-4 text-sm font-semibold text-olive">Учись на своём материале</p>
               <h2 className="max-w-[16ch] font-display text-[clamp(2rem,4vw,3.75rem)] font-semibold leading-[1.1] tracking-[-0.03em] text-balance">
-                Каждое слово остаётся рядом с уроком, где ты его встретила.
+                Начни со своего урока
               </h2>
               <p className="mt-5 max-w-[55ch] leading-7 text-muted">
-                Объяснения — на русском, примеры и задания — на итальянском. Никакого заранее
-                заданного уровня: содержание определяют твои уроки.
+                Добавь любой материал на итальянском. Объяснения будут на русском, а примеры и
+                задания — на итальянском.
               </p>
             </div>
-            <ActionLink to="/login">Перейти к занятиям</ActionLink>
+            <ActionLink to="/register">Создать аккаунт</ActionLink>
           </div>
         </section>
       </main>
@@ -223,7 +254,9 @@ export function LandingPage() {
       <footer className="border-t border-line px-page py-7 text-sm text-muted">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
           <span>Lingvoteka · итальянский из твоих уроков</span>
-          <span>Сделано для занятий в своём ритме</span>
+          <a className="hover:text-ink" href="#demo">
+            Смотреть демо
+          </a>
         </div>
       </footer>
     </div>

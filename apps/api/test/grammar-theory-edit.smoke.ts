@@ -14,9 +14,6 @@ async function register(address: string): Promise<string> {
     headers: {
       'Content-Type': 'application/json',
       Origin: origin,
-      ...(process.env.REGISTRATION_INVITE_CODE
-        ? { 'X-Registration-Code': process.env.REGISTRATION_INVITE_CODE }
-        : {}),
     },
     body: JSON.stringify({ name: 'Synthetic theory test', email: address, password }),
   });

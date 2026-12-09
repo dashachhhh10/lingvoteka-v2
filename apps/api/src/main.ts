@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import 'reflect-metadata';
 import express from 'express';
-import { timingSafeEqual } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -30,10 +29,6 @@ async function bootstrap() {
   ) {
     throw new Error('Email delivery settings are incomplete in production');
   }
-  if (process.env.NODE_ENV === 'production' && !process.env.REGISTRATION_INVITE_CODE) {
-    throw new Error('REGISTRATION_INVITE_CODE is required in production');
-  }
-
   await initializeEmailDelivery();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
@@ -44,20 +39,6 @@ async function bootstrap() {
       code: 'PASSWORD_RESET_DISABLED',
       message: 'Восстановление пароля временно недоступно',
     });
-  });
-  expressApp.use('/api/auth/sign-up/email', (request, response, next) => {
-    const configured = process.env.REGISTRATION_INVITE_CODE;
-    if (!configured) return next();
-    const input = request.get('x-registration-code') ?? '';
-    const expectedBytes = Buffer.from(configured);
-    const inputBytes = Buffer.from(input);
-    if (inputBytes.length !== expectedBytes.length || !timingSafeEqual(inputBytes, expectedBytes)) {
-      response
-        .status(403)
-        .json({ code: 'INVITE_CODE_REQUIRED', message: 'Неверный код приглашения' });
-      return;
-    }
-    next();
   });
   expressApp.all('/api/auth/*splat', toNodeHandler(auth));
   expressApp.use(express.json({ limit: '1mb' }));
