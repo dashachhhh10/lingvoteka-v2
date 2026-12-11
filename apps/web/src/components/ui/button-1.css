@@ -1,0 +1,63 @@
+.gradient-button,
+.primary-button.primary-button,
+.secondary-button.secondary-button,
+.action-link.action-link {
+  --gradient-fill: var(--action);
+  --gradient-ink: var(--action-ink);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 11px 23px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  color: var(--gradient-ink);
+  background:
+    linear-gradient(var(--gradient-fill), var(--gradient-fill)) padding-box,
+    linear-gradient(110deg, var(--action), var(--vine-olive), var(--action)) border-box;
+  text-decoration: none;
+  line-height: 1.5;
+  transform: none;
+  animation: none;
+  transition: box-shadow 180ms ease;
+}
+.gradient-button > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+}
+.gradient-secondary,
+.gradient-ghost,
+.secondary-button.secondary-button {
+  --gradient-fill: var(--surface);
+  --gradient-ink: var(--ink);
+}
+.gradient-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.gradient-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gradient-button:hover:not(:disabled),
+  .primary-button.primary-button:hover:not(:disabled),
+  .secondary-button.secondary-button:hover:not(:disabled),
+  .action-link.action-link:hover {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 18%, transparent);
+    background:
+      linear-gradient(var(--gradient-fill), var(--gradient-fill)) padding-box,
+      linear-gradient(110deg, var(--action), var(--vine-olive), var(--action)) border-box;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gradient-button {
+    transition: none;
+  }
+}
